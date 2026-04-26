@@ -8,95 +8,101 @@ TIMEOUT     = 5
 client_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 client_socket.settimeout(TIMEOUT)
 
-este_conectat = False
 
-def trimite_comanda(mesaj: str) -> str:
+def send_command(message: str) -> str:
     try:
-        client_socket.sendto(mesaj.encode('utf-8'), (SERVER_HOST, SERVER_PORT))
-        date_brute, _ = client_socket.recvfrom(BUFFER_SIZE)
-        return date_brute.decode('utf-8')
+        client_socket.sendto(message.encode('utf-8'), (SERVER_HOST, SERVER_PORT))
+        raw, _ = client_socket.recvfrom(BUFFER_SIZE)
+        return raw.decode('utf-8')
     except socket.timeout:
         return "EROARE: Serverul nu raspunde (timeout)."
     except Exception as e:
         return f"EROARE: {e}"
 
 
-print("=" * 55)
-print("  CLIENT UDP - Seminar 9")
-print("=" * 55)
-print("  Comenzi disponibile:")
-print("    CONNECT              - conectare la server")
-print("    DISCONNECT           - deconectare de la server")
-print("    PUBLISH <mesaj>      - publicare mesaj")
-print("    DELETE <id>          - stergere mesaj dupa ID")
-print("    LIST                 - afisare toate mesajele")
-print("    EXIT                 - inchidere client")
-print("=" * 55)
-print()
+def print_help():
+    print("=" * 55)
+    print("  CLIENT UDP - Seminar 9")
+    print("=" * 55)
+    print("  Comenzi disponibile:")
+    print("    CONNECT              - conectare la server")
+    print("    DISCONNECT           - deconectare de la server")
+    print("    PUBLISH <mesaj>      - publicare mesaj")
+    print("    DELETE <id>          - stergere mesaj dupa ID")
+    print("    LIST                 - afisare toate mesajele")
+    print("    EXIT                 - inchidere client")
+    print("=" * 55)
+    print()
 
-while True:
-    try:
-        intrare = input(">> ").strip()
-    except (KeyboardInterrupt, EOFError):
-        print("\nInchidere client...")
-        break
 
-    if not intrare:
-        continue
+def main():
+    connected = False
+    print_help()
 
-    parti = intrare.split(' ', 1)
-    comanda = parti[0].upper()
+    while True:
+        try:
+            entry = input(">> ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nInchidere client...")
+            break
 
-    if comanda == 'EXIT':
-        print("Inchidere client...")
-        break
-
-    elif comanda == 'CONNECT':
-        raspuns = trimite_comanda(intrare)
-        print(raspuns)
-        if raspuns.startswith("OK"):
-            este_conectat = True
-
-    elif comanda == 'DISCONNECT':
-        raspuns = trimite_comanda(intrare)
-        print(raspuns)
-        if raspuns.startswith("OK"):
-            este_conectat = False
-
-    elif comanda == 'PUBLISH':
-        if not este_conectat:
-            print("EROARE: Nu esti conectat la server.")
+        if not entry:
             continue
-        argumente = parti[1] if len(parti) > 1 else ""
-        if argumente.strip() == "":
-            print("EROARE: Trebuie sa scrii un mesaj dupa PUBLISH.")
-            continue
-        raspuns = trimite_comanda(intrare)
-        print(raspuns)
 
-    elif comanda == 'DELETE':
-        if not este_conectat:
-            print("EROARE: Nu esti conectat la server.")
-            continue
-        argumente = parti[1] if len(parti) > 1 else ""
-        if argumente.strip() == "":
-            print("EROARE: Trebuie sa specifici ID-ul mesajului.")
-            continue
-        if not argumente.strip().isdigit():
-            print("EROARE: ID-ul mesajului trebuie sa fie un numar intreg.")
-            continue
-        raspuns = trimite_comanda(intrare)
-        print(raspuns)
-    elif comanda == 'LIST':
-        if not este_conectat:
-            print("EROARE: Nu esti conectat la server.")
-            continue
-        raspuns = trimite_comanda(intrare)
-        print(raspuns)
+        parts   = entry.split(' ', 1)
+        command = parts[0].upper()
+        arg     = parts[1] if len(parts) > 1 else ''
 
-    else:
-        print(f"Comanda '{comanda}' nu este recunoscuta de client.")
-        print("Comenzi valide: CONNECT, DISCONNECT, PUBLISH, DELETE, LIST, EXIT")
+        if command == 'EXIT':
+            print("Inchidere client...")
+            break
 
-client_socket.close()
-print("Socket inchis. La revedere!")
+        elif command == 'CONNECT':
+            response = send_command(entry)
+            print(response)
+            if response.startswith("OK"):
+                connected = True
+
+        elif command == 'DISCONNECT':
+            response = send_command(entry)
+            print(response)
+            if response.startswith("OK"):
+                connected = False
+
+        elif command == 'PUBLISH':
+            if not connected:
+                print("EROARE: Nu esti conectat la server.")
+                continue
+            if not arg.strip():
+                print("EROARE: Trebuie sa scrii un mesaj dupa PUBLISH.")
+                continue
+            print(send_command(entry))
+
+        elif command == 'DELETE':
+            if not connected:
+                print("EROARE: Nu esti conectat la server.")
+                continue
+            if not arg.strip():
+                print("EROARE: Trebuie sa specifici ID-ul mesajului.")
+                continue
+            if not arg.strip().isdigit():
+                print("EROARE: ID-ul mesajului trebuie sa fie un numar intreg.")
+                continue
+            print(send_command(entry))
+
+        elif command == 'LIST':
+            if not connected:
+                print("EROARE: Nu esti conectat la server.")
+                continue
+            print(send_command(entry))
+
+        else:
+            print(f"Comanda '{command}' nu este recunoscuta de client.")
+            print("Comenzi valide: CONNECT, DISCONNECT, PUBLISH, DELETE, LIST, EXIT")
+
+    client_socket.close()
+    print("Socket inchis. La revedere!")
+
+
+if __name__ == '__main__':
+    main()
